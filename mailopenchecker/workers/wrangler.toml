@@ -1,0 +1,20 @@
+name = "mail-open-checker"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Section 12: Disable automatic request invocation logs/traces so full tracking URLs
+# (which contain signed click destination URLs) are not retained in platform request logs.
+[observability]
+enabled = false
+
+[vars]
+# Optional: Active key version identifier used when checking token key version.
+# Defaults to "1" if omitted.
+TRACKING_KEY_VERSION = "1"
+
+# Required Secrets (register with `npx wrangler secret put <NAME>`):
+# - GAS_WEBAPP_URL       : Published GAS Web App URL (https://script.google.com/macros/s/.../exec)
+# - INGEST_HMAC_KEY      : 32+ byte random secret shared with GAS Script Properties
+# - TRACKING_SIGN_KEY    : 32+ byte random secret shared with GAS Script Properties
+# Optional Secret for key rotation:
+# - TRACKING_OLD_SIGN_KEYS : JSON object mapping old key versions to secrets, e.g. {"0":"..."}

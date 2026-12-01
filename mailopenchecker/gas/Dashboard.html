@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>メール開封・リンククリック計測ダッシュボード</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --border: #dce3ee;
+      --text: #1b2432;
+      --muted: #5b677a;
+      --primary: #1a56db;
+      --primary-hover: #1444b0;
+      --ok-bg: #e7f6ec;
+      --ok-fg: #136f3a;
+      --warn-bg: #fff4e0;
+      --warn-fg: #8c5200;
+      --err-bg: #fdeaea;
+      --err-fg: #a11d1d;
+      --neutral-bg: #eef2f7;
+      --neutral-fg: #3e4a5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0;
+      font-weight: 700;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+    .login-card {
+      max-width: 440px;
+      margin: 72px auto;
+    }
+    .login-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    input[type="text"],
+    input[type="password"],
+    input[type="date"],
+    input[type="datetime-local"],
+    select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13.5px;
+      background: #fff;
+      color: var(--text);
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    button.primary:hover { background: var(--primary-hover); }
+    button.danger {
+      color: var(--err-fg);
+      border-color: #f2c0c0;
+      background: #fff8f8;
+    }
+    button.sm {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .alert {
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .alert-error { background: var(--err-bg); color: var(--err-fg); border: 1px solid #f4c7c7; }
+    .alert-warn { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid #f5dca8; }
+    .alert-info { background: #eaf2ff; color: #164499; border: 1px solid #c5dafc; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .kpi-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: #fafcff;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi-value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      font-size: 12px;
+      color: var(--muted);
+      background: #f8fafd;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr.msg-row:hover { background: #f8fbff; }
+    tr.detail-row td {
+      background: #f8fafc;
+      padding: 16px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .b-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .b-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .b-err { background: var(--err-bg); color: var(--err-fg); }
+    .b-neutral { background: var(--neutral-bg); color: var(--neutral-fg); }
+    .detail-section {
+      margin-bottom: 16px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .detail-section h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+    }
+    .kv-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 8px 16px;
+      font-size: 12.5px;
+    }
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .pager {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      font-size: 12.5px;
+    }
+    .url-cell {
+      max-width: 380px;
+      word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    .ua-cell {
+      max-width: 240px;
+      word-break: break-all;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .hidden { display: none !important; }
+    .nowrap { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>メール開封・リンククリック計測ダッシュボード</h1>
+      <div id="headerControls" class="toolbar-group hidden">
+        <span id="lastFetchedLabel" class="muted"></span>
+        <label style="display:flex;align-items:center;gap:4px;font-weight:500;">
+          <input type="checkbox" id="autoRefreshChk"> 60秒自動更新
+        </label>
+        <button id="refreshBtn" type="button">更新</button>
+        <button id="logoutBtn" type="button">キー消去</button>
+      </div>
+    </header>
+
+    <!-- Login View -->
+    <section id="loginView" class="card login-card">
+      <h2>管理キー認証</h2>
+      <p class="muted">閲覧・補正には管理キー（DASHBOARD_KEY）が必要です。キーはタブのメモリー上にのみ保持され、再読み込み時に再入力が必要です。</p>
+      <div id="loginError" class="alert alert-error hidden"></div>
+      <form id="loginForm">
+        <div class="form-row">
+          <label for="dashboardKeyInput">管理キー</label>
+          <input id="dashboardKeyInput" type="password" autocomplete="off" required placeholder="DASHBOARD_KEY を入力">
+        </div>
+        <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+          <button id="loginSubmitBtn" class="primary" type="submit">認証して開く</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Main Dashboard View -->
+    <main id="mainView" class="hidden">
+      <div id="statusBanner" class="alert hidden"></div>
+
+      <!-- Summary KPIs -->
+      <section class="card">
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">送信確認数 (N)</div>
+            <div class="kpi-value" id="kpiConfirmed">—</div>
+            <div class="kpi-sub">sent_confirmed かつ集計対象</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">開封検知数 (O)</div>
+            <div class="kpi-value" id="kpiOpenCount">—</div>
+            <div class="kpi-sub">有効なopenイベントあり</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">推定開封率</div>
+            <div class="kpi-value" id="kpiOpenRate">—</div>
+            <div class="kpi-sub">O ÷ N × 100</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">クリック検知数 (C)</div>
+            <div class="kpi-value" id="kpiClickCount">—</div>
+            <div class="kpi-sub">有効なclickイベントあり</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">クリック率</div>
+            <div class="kpi-value" id="kpiClickRate">—</div>
+            <div class="kpi-sub">C ÷ N × 100</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">計測受付 最終日時</div>
+            <div class="kpi-value" style="font-size:15px;margin-top:8px;" id="kpiLastEvent">—</div>
+            <div class="kpi-sub" id="kpiAutoExcluded">自動アクセス除外: —</div>
+          </div>
+        </div>
+        <div class="muted">
+          ※ 計測上の注記: 開封率は画像リクエスト検知に基づく推定値です。受信者の画像ブロック時は未検知（未読の断定ではありません）となり、画像保護機能（Apple MPP等）や自動スキャン、自身の送信済みメール閲覧を完全に排除することはできません。
+        </div>
+      </section>
+
+      <!-- Filters -->
+      <section class="card">
+        <form id="filterForm" class="filter-grid">
+          <div class="form-row" style="margin-top:0;">
+            <label for="filterFrom">送信期間（開始 / JST）</label>
+            <input id="filterFrom" type="date">
+          </div>
+          <div class="form-row" style="margin-top:0;">
+            <label for="filterTo">送信期間（終了 / JST）</label>
+            <input id="filterTo" type="date">
+          </div>
+          <div class="form-row" style="margin-top:0;">
+            <label for="filterQuery">件名・宛先検索</label>
+            <input id="filterQuery" type="text" placeholder="件名またはメールアドレス">
+          </div>
+          <div class="form-row" style="margin-top:0;">
+            <label for="filterStatus">送信状態</label>
+            <select id="filterStatus">
+              <option value="all">すべて</option>
+              <option value="sent_confirmed">送信確認済み (sent_confirmed)</option>
+              <option value="send_unknown">送信結果不明 (send_unknown)</option>
+              <option value="send_requested">送信受付済み (send_requested)</option>
+              <option value="prepared">登録完了 (prepared)</option>
+              <option value="initializing">登録中 (initializing)</option>
+              <option value="cancelled">キャンセル (cancelled)</option>
+            </select>
+          </div>
+          <div class="form-row" style="margin-top:0;">
+            <label for="filterOpen">開封検知</label>
+            <select id="filterOpen">
+              <option value="all">すべて</option>
+              <option value="detected">検知あり</option>
+              <option value="undetected">未検知</option>
+              <option value="undetected_with_click">画像未検知・クリックあり</option>
+            </select>
+          </div>
+          <div class="form-row" style="margin-top:0;">
+            <label for="filterClick">クリック検知</label>
+            <select id="filterClick">
+              <option value="all">すべて</option>
+              <option value="detected">検知あり</option>
+              <option value="undetected">未検知</option>
+            </select>
+          </div>
+          <div>
+            <button type="submit" class="primary" style="width:100%;">検索・絞り込み</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Message List -->
+      <section class="card">
+        <div class="toolbar">
+          <strong id="listCountLabel">メール一覧</strong>
+          <span id="loadingIndicator" class="muted hidden">読み込み中...</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>送信日時 (JST)</th>
+                <th>件名</th>
+                <th>宛先</th>
+                <th>送信元</th>
+                <th>送信状態</th>
+                <th>開封検知</th>
+                <th>クリック検知</th>
+                <th>初回検知日時 (JST)</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="messagesTbody"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="muted hidden" style="padding:20px;text-align:center;">
+          該当するメールデータはありません。
+        </div>
+        <div class="pager">
+          <div id="pagerInfo" class="muted"></div>
+          <div class="toolbar-group">
+            <button id="prevPageBtn" type="button" class="sm">前へ</button>
+            <button id="nextPageBtn" type="button" class="sm">次へ</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function() {
+      'use strict';
+
+      // Key stored strictly in memory only (Section 11)
+      var state = {
+        dashboardKey: '',
+        inFlight: false,
+        page: 1,
+        pageSize: 50,
+        lastFetchedAt: null,
+        lastData: null,
+        expandedMessageId: null,
+        detailEventPage: 1,
+        autoRefreshTimer: null
+      };
+
+      var STATUS_LABELS = {
+        initializing: { text: '登録中', cls: 'b-neutral' },
+        prepared: { text: '登録完了', cls: 'b-neutral' },
+        send_requested: { text: '送信受付済み', cls: 'b-warn' },
+        sent_confirmed: { text: '送信確認済み', cls: 'b-ok' },
+        send_unknown: { text: '送信結果不明', cls: 'b-warn' },
+        cancelled: { text: 'キャンセル', cls: 'b-err' }
+      };
+
+      function el(id) {
+        return document.getElementById(id);
+      }
+
+      function clearChildren(node) {
+        while (node.firstChild) {
+          node.removeChild(node.firstChild);
+        }
+      }
+
+      function createEl(tag, attrs, text) {
+        var node = document.createElement(tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function(k) {
+            if (k === 'className') node.className = attrs[k];
+            else node.setAttribute(k, attrs[k]);
+          });
+        }
+        if (text !== undefined && text !== null) {
+          node.textContent = String(text);
+        }
+        return node;
+      }
+
+      function formatJstDateTime(isoStr) {
+        if (!isoStr) return '—';
+        var ms = Date.parse(isoStr);
+        if (Number.isNaN(ms)) return '—';
+        try {
+          return new Intl.DateTimeFormat('ja-JP', {
+            timeZone: 'Asia/Tokyo',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+          }).format(new Date(ms));
+        } catch (e) {
+          var jst = new Date(ms + 9 * 3600000);
+          return jst.toISOString().replace('T', ' ').slice(0, 19);
+        }
+      }
+
+      function formatJstInputDate(utcMs) {
+        var jst = new Date(utcMs + 9 * 3600000);
+        return jst.toISOString().slice(0, 10);
+      }
+
+      function initDefaultDateFilters() {
+        var now = Date.now();
+        el('filterFrom').value = formatJstInputDate(now - 29 * 86400000);
+        el('filterTo').value = formatJstInputDate(now);
+      }
+
+      function callGasApi(action, payload) {
+        return new Promise(function(resolve, reject) {
+          google.script.run
+            .withSuccessHandler(function(res) {
+              resolve(res);
+            })
+            .withFailureHandler(function(err) {
+              reject(err);
+            })
+            .dashboardApi({
+              action: action,
+              dashboard_key: state.dashboardKey,
+              payload: payload || {}
+            });
+        });
+      }
+
+      function showBanner(type, message, showRetry) {
+        var banner = el('statusBanner');
+        clearChildren(banner);
+        banner.className = 'alert ' + (type === 'error' ? 'alert-error' : type === 'warn' ? 'alert-warn' : 'alert-info');
+        banner.appendChild(createEl('span', null, message));
+        if (showRetry) {
+          var btn = createEl('button', { type: 'button', className: 'sm' }, '再取得');
+          btn.addEventListener('click', function() { loadList(false); });
+          banner.appendChild(btn);
+        }
+        banner.classList.remove('hidden');
+      }
+
+      function hideBanner() {
+        el('statusBanner').classList.add('hidden');
+      }
+
+      function renderSummary(summary) {
+        if (!summary) return;
+        el('kpiConfirmed').textContent = String(summary.confirmed_count);
+        el('kpiOpenCount').textContent = String(summary.open_detected_count);
+        el('kpiOpenRate').textContent = summary.estimated_open_rate !== null
+          ? summary.estimated_open_rate.toFixed(1) + '%'
+          : '—';
+        el('kpiClickCount').textContent = String(summary.click_detected_count);
+        el('kpiClickRate').textContent = summary.click_rate !== null
+          ? summary.click_rate.toFixed(1) + '%'
+          : '—';
+        el('kpiLastEvent').textContent = formatJstDateTime(summary.last_event_received_at);
+        el('kpiAutoExcluded').textContent = '自動アクセス除外: ' + String(summary.automation_excluded_count) + ' 件';
+      }
+
+      function renderList(data) {
+        state.lastData = data;
+        renderSummary(data.summary);
+
+        var tbody = el('messagesTbody');
+        clearChildren(tbody);
+
+        var items = data.items || [];
+        var pagination = data.pagination || { page: 1, total_pages: 1, total_items: 0 };
+
+        el('listCountLabel').textContent = 'メール一覧（全 ' + pagination.total_items + ' 件）';
+        el('pagerInfo').textContent = pagination.page + ' / ' + pagination.total_pages + ' ページ';
+        el('prevPageBtn').disabled = pagination.page <= 1;
+        el('nextPageBtn').disabled = pagination.page >= pagination.total_pages;
+
+        if (items.length === 0) {
+          el('emptyState').classList.remove('hidden');
+          return;
+        }
+        el('emptyState').classList.add('hidden');
+
+        items.forEach(function(item) {
+          var tr = createEl('tr', { className: 'msg-row' });
+
+          // 1. Sent/Created Date
+          var dateText = formatJstDateTime(item.sent_at || item.created_at);
+          var dateTd = createEl('td', { className: 'nowrap' }, dateText);
+          if (!item.sent_at) {
+            dateTd.appendChild(createEl('div', { className: 'muted' }, '(作成日時)'));
+          }
+          tr.appendChild(dateTd);
+
+          // 2. Subject
+          var subjTd = createEl('td', null, item.subject || '(件名なし)');
+          if (item.excluded) {
+            subjTd.appendChild(document.createTextNode(' '));
+            subjTd.appendChild(createEl('span', { className: 'badge b-err' }, '集計除外'));
+          }
+          tr.appendChild(subjTd);
+
+          // 3. Recipient
+          tr.appendChild(createEl('td', null, item.recipient_email));
+
+          // 4. Sender
+          tr.appendChild(createEl('td', null, item.sender_email));
+
+          // 5. Status
+          var stInfo = STATUS_LABELS[item.status] || { text: item.status, cls: 'b-neutral' };
+          var stTd = createEl('td');
+          stTd.appendChild(createEl('span', { className: 'badge ' + stInfo.cls }, stInfo.text));
+          tr.appendChild(stTd);
+
+          // 6. Open detection
+          var openTd = createEl('td');
+          var openBadgeCls = item.open_detected ? 'b-ok' : (item.click_detected ? 'b-warn' : 'b-neutral');
+          openTd.appendChild(createEl('span', { className: 'badge ' + openBadgeCls }, item.open_display_label));
+          openTd.appendChild(createEl('div', { className: 'muted' }, '画像リクエスト検知数: ' + item.open_request_count));
+          tr.appendChild(openTd);
+
+          // 7. Click detection
+          var clickTd = createEl('td');
+          clickTd.appendChild(createEl(
+            'span',
+            { className: 'badge ' + (item.click_detected ? 'b-ok' : 'b-neutral') },
+            item.click_detected ? '検知あり (' + item.click_count + '件)' : '未検知'
+          ));
+          tr.appendChild(clickTd);
+
+          // 8. First detected
+          tr.appendChild(createEl('td', { className: 'nowrap' }, formatJstDateTime(item.first_detected_at)));
+
+          // 9. Expand button
+          var actTd = createEl('td', { className: 'nowrap' });
+          var isExpanded = state.expandedMessageId === item.message_id;
+          var btn = createEl('button', { type: 'button', className: 'sm' }, isExpanded ? '閉じる' : '詳細');
+          btn.addEventListener('click', function() {
+            if (state.expandedMessageId === item.message_id) {
+              state.expandedMessageId = null;
+              renderList(state.lastData);
+            } else {
+              state.expandedMessageId = item.message_id;
+              state.detailEventPage = 1;
+              renderList(state.lastData);
+              loadMessageDetail(item.message_id, 1);
+            }
+          });
+          actTd.appendChild(btn);
+          tr.appendChild(actTd);
+
+          tbody.appendChild(tr);
+
+          if (isExpanded) {
+            var detailTr = createEl('tr', { className: 'detail-row' });
+            var detailTd = createEl('td', { colspan: '9', id: 'detailCell_' + item.message_id }, '詳細を読み込み中...');
+            detailTr.appendChild(detailTd);
+            tbody.appendChild(detailTr);
+          }
+        });
+      }
+
+      async function loadMessageDetail(messageId, eventPage) {
+        var cell = el('detailCell_' + messageId);
+        if (!cell) return;
+        cell.textContent = '詳細を読み込み中...';
+
+        try {
+          var res = await callGasApi('message_detail', {
+            message_id: messageId,
+            event_page: eventPage,
+            event_page_size: 20,
+            date_from: el('filterFrom').value,
+            date_to: el('filterTo').value
+          });
+          if (!res || !res.ok) {
+            if (res && res.error_code === 'UNAUTHORIZED') {
+              handleAuthFailure(res.message);
+              return;
+            }
+            cell.textContent = '詳細取得失敗: ' + (res ? res.message : '不明なエラー');
+            return;
+          }
+          renderDetailCell(cell, res.data);
+        } catch (err) {
+          cell.textContent = '通信エラーにより詳細を取得できませんでした。';
+        }
+      }
+
+      function renderDetailCell(cell, detail) {
+        clearChildren(cell);
+        var msg = detail.message;
+
+        // 1. Metadata & Correction Controls
+        var metaSec = createEl('div', { className: 'detail-section' });
+        metaSec.appendChild(createEl('h3', null, 'メール詳細・状態補正'));
+
+        var kv = createEl('div', { className: 'kv-list' });
+        kv.appendChild(createEl('div', null, 'メールID: ' + msg.message_id));
+        kv.appendChild(createEl('div', null, '送信状態: ' + msg.status + (msg.confirmation_source ? ' (' + msg.confirmation_source + ')' : '')));
+        kv.appendChild(createEl('div', null, '作成日時: ' + formatJstDateTime(msg.created_at)));
+        kv.appendChild(createEl('div', null, '送信操作日時: ' + formatJstDateTime(msg.send_requested_at)));
+        kv.appendChild(createEl('div', null, '集計用送信日時: ' + formatJstDateTime(msg.sent_at)));
+        kv.appendChild(createEl('div', null, '送信確認日時: ' + formatJstDateTime(msg.confirmed_at)));
+        kv.appendChild(createEl('div', null, '計測終了日時: ' + formatJstDateTime(msg.measurement_until)));
+        kv.appendChild(createEl('div', null, 'メモ/補正理由: ' + (msg.note || '—')));
+        metaSec.appendChild(kv);
+
+        var actionBar = createEl('div', { className: 'action-bar' });
+
+        if (msg.status !== 'sent_confirmed') {
+          var sentAtInput = createEl('input', { type: 'datetime-local', title: '送信日時を指定（省略時は既存/現在日時）' });
+          var reasonInput = createEl('input', { type: 'text', placeholder: '補正理由（例: 送信済みフォルダで確認）' });
+          var confirmBtn = createEl('button', { type: 'button', className: 'primary sm' }, '送信済みとして確定');
+          confirmBtn.addEventListener('click', async function() {
+            var sentAtIso = '';
+            if (sentAtInput.value) {
+              // datetime-local is local JST if browser is JST; interpret explicitly in JST
+              sentAtIso = new Date(sentAtInput.value + ':00+09:00').toISOString();
+            }
+            await runMutation('update_status', {
+              message_id: msg.message_id,
+              status: 'sent_confirmed',
+              sent_at: sentAtIso,
+              note: reasonInput.value || 'ダッシュボードで手動確定'
+            });
+          });
+          actionBar.appendChild(sentAtInput);
+          actionBar.appendChild(reasonInput);
+          actionBar.appendChild(confirmBtn);
+        }
+
+        if (msg.status !== 'cancelled' && msg.status !== 'sent_confirmed') {
+          var cancelBtn = createEl('button', { type: 'button', className: 'danger sm' }, 'キャンセル指定');
+          cancelBtn.addEventListener('click', async function() {
+            var r = window.prompt('キャンセル理由を入力してください', '送信中止');
+            if (r === null) return;
+            await runMutation('update_status', {
+              message_id: msg.message_id,
+              status: 'cancelled',
+              note: r
+            });
+          });
+          actionBar.appendChild(cancelBtn);
+        }
+
+        var toggleExcludeBtn = createEl(
+          'button',
+          { type: 'button', className: msg.excluded ? 'sm' : 'danger sm' },
+          msg.excluded ? 'メール集計除外を解除' : 'このメールを集計除外にする'
+        );
+        toggleExcludeBtn.addEventListener('click', async function() {
+          var nextExcluded = !msg.excluded;
+          var noteVal = '';
+          if (nextExcluded) {
+            var promptRes = window.prompt('集計除外の理由を入力してください', 'テスト送信のため除外');
+            if (promptRes === null) return;
+            noteVal = promptRes;
+          } else {
+            noteVal = '除外解除';
+          }
+          await runMutation('set_excluded', {
+            message_id: msg.message_id,
+            excluded: nextExcluded,
+            note: noteVal
+          });
+        });
+        actionBar.appendChild(toggleExcludeBtn);
+        metaSec.appendChild(actionBar);
+        cell.appendChild(metaSec);
+
+        // 2. Link Breakdown
+        var linkSec = createEl('div', { className: 'detail-section' });
+        linkSec.appendChild(createEl('h3', null, 'リンク別結果（' + detail.links.length + '件）'));
+        if (detail.links.length === 0) {
+          linkSec.appendChild(createEl('p', { className: 'muted' }, '計測対象のリンクはありません。'));
+        } else {
+          var lTable = createEl('table');
+          var lThead = createEl('thead');
+          var lHeadRow = createEl('tr');
+          ['元のリンク先', 'クリック有無', '検知回数（参考値）', 'URL別クリック率 (期間内)', '初回クリック (JST)', '最終クリック (JST)'].forEach(function(h) {
+            lHeadRow.appendChild(createEl('th', null, h));
+          });
+          lThead.appendChild(lHeadRow);
+          lTable.appendChild(lThead);
+
+          var lTbody = createEl('tbody');
+          detail.links.forEach(function(l) {
+            var r = createEl('tr');
+            r.appendChild(createEl('td', { className: 'url-cell' }, l.destination_url));
+            var cTd = createEl('td');
+            cTd.appendChild(createEl('span', { className: 'badge ' + (l.clicked ? 'b-ok' : 'b-neutral') }, l.clicked ? 'あり' : 'なし'));
+            r.appendChild(cTd);
+            r.appendChild(createEl('td', null, String(l.effective_click_count)));
+            var rateText = l.url_click_rate !== null
+              ? l.url_click_rate.toFixed(1) + '% (' + l.url_click_rate_numer + '/' + l.url_click_rate_denom + ')'
+              : '—';
+            r.appendChild(createEl('td', null, rateText));
+            r.appendChild(createEl('td', { className: 'nowrap' }, formatJstDateTime(l.first_click_at)));
+            r.appendChild(createEl('td', { className: 'nowrap' }, formatJstDateTime(l.last_click_at)));
+            lTbody.appendChild(r);
+          });
+          lTable.appendChild(lTbody);
+          linkSec.appendChild(lTable);
+        }
+        cell.appendChild(linkSec);
+
+        // 3. Event History (20 per page)
+        var evSec = createEl('div', { className: 'detail-section' });
+        var counts = detail.counts;
+        evSec.appendChild(createEl(
+          'h3',
+          null,
+          'イベント履歴（有効: ' + counts.effective_event_count + '件 / 除外: ' + counts.excluded_event_count + '件 / うち自動判定除外: ' + counts.automation_excluded_count + '件）'
+        ));
+
+        var evs = detail.events || [];
+        if (evs.length === 0) {
+          evSec.appendChild(createEl('p', { className: 'muted' }, 'イベント記録はまだありません。'));
+        } else {
+          var eTable = createEl('table');
+          var eThead = createEl('thead');
+          var eHeadRow = createEl('tr');
+          ['検知日時 (JST)', '保存日時 (JST)', '種別', '対象URL', 'User-Agent', '集計扱い', '除外理由', '操作'].forEach(function(h) {
+            eHeadRow.appendChild(createEl('th', null, h));
+          });
+          eThead.appendChild(eHeadRow);
+          eTable.appendChild(eThead);
+
+          var eTbody = createEl('tbody');
+          evs.forEach(function(ev) {
+            var er = createEl('tr');
+            er.appendChild(createEl('td', { className: 'nowrap' }, formatJstDateTime(ev.observed_at)));
+            er.appendChild(createEl('td', { className: 'nowrap' }, formatJstDateTime(ev.received_at)));
+            er.appendChild(createEl('td', null, ev.event_type));
+            er.appendChild(createEl('td', { className: 'url-cell' }, ev.destination_url || '—'));
+            er.appendChild(createEl('td', { className: 'ua-cell' }, ev.user_agent || '—'));
+
+            var stTd = createEl('td');
+            if (ev.excluded) {
+              stTd.appendChild(createEl('span', { className: 'badge b-err' }, 'イベント除外'));
+            } else if (!ev.is_effective_for_message) {
+              stTd.appendChild(createEl('span', { className: 'badge b-warn' }, '対象外'));
+            } else if (!ev.is_effective_for_rates) {
+              stTd.appendChild(createEl('span', { className: 'badge b-warn' }, '有効(率対象外)'));
+            } else {
+              stTd.appendChild(createEl('span', { className: 'badge b-ok' }, '有効'));
+            }
+            er.appendChild(stTd);
+
+            er.appendChild(createEl('td', null, ev.effective_exclusion_reason || ev.exclusion_reason || '—'));
+
+            var opTd = createEl('td', { className: 'nowrap' });
+            var evBtn = createEl(
+              'button',
+              { type: 'button', className: 'sm' },
+              ev.excluded ? '除外解除' : '除外する'
+            );
+            evBtn.addEventListener('click', async function() {
+              var targetExcluded = !ev.excluded;
+              var reason = '';
+              if (targetExcluded) {
+                var inputReason = window.prompt('除外理由を入力してください（例: 自分のテストアクセス）', 'テストアクセス');
+                if (inputReason === null || !inputReason.trim()) return;
+                reason = inputReason.trim();
+              }
+              await runMutation('set_event_excluded', {
+                event_id: ev.event_id,
+                excluded: targetExcluded,
+                exclusion_reason: reason
+              }, msg.message_id);
+            });
+            opTd.appendChild(evBtn);
+            er.appendChild(opTd);
+
+            eTbody.appendChild(er);
+          });
+          eTable.appendChild(eTbody);
+          evSec.appendChild(eTable);
+
+          var ep = detail.event_pagination;
+          var ePager = createEl('div', { className: 'pager' });
+          ePager.appendChild(createEl('span', { className: 'muted' }, 'イベント ' + ep.page + ' / ' + ep.total_pages + ' ページ (全 ' + ep.total_items + ' 件)'));
+          var eBtns = createEl('div', { className: 'toolbar-group' });
+          var prevEvBtn = createEl('button', { type: 'button', className: 'sm' }, '前へ');
+          prevEvBtn.disabled = ep.page <= 1;
+          prevEvBtn.addEventListener('click', function() {
+            state.detailEventPage = ep.page - 1;
+            loadMessageDetail(msg.message_id, state.detailEventPage);
+          });
+          var nextEvBtn = createEl('button', { type: 'button', className: 'sm' }, '次へ');
+          nextEvBtn.disabled = ep.page >= ep.total_pages;
+          nextEvBtn.addEventListener('click', function() {
+            state.detailEventPage = ep.page + 1;
+            loadMessageDetail(msg.message_id, state.detailEventPage);
+          });
+          eBtns.appendChild(prevEvBtn);
+          eBtns.appendChild(nextEvBtn);
+          ePager.appendChild(eBtns);
+          evSec.appendChild(ePager);
+        }
+        cell.appendChild(evSec);
+      }
+
+      async function runMutation(action, payload, detailMessageId) {
+        try {
+          showBanner('info', '更新を保存中...', false);
+          var res = await callGasApi(action, payload);
+          if (!res || !res.ok) {
+            if (res && res.error_code === 'UNAUTHORIZED') {
+              handleAuthFailure(res.message);
+              return;
+            }
+            showBanner('error', '更新失敗: ' + (res ? res.message : '不明なエラー'), false);
+            return;
+          }
+          hideBanner();
+          await loadList(true);
+          if (detailMessageId || state.expandedMessageId) {
+            await loadMessageDetail(detailMessageId || state.expandedMessageId, state.detailEventPage);
+          }
+        } catch (err) {
+          showBanner('error', '通信失敗のため保存できませんでした。', false);
+        }
+      }
+
+      function handleAuthFailure(msg) {
+        state.dashboardKey = '';
+        stopAutoRefresh();
+        el('mainView').classList.add('hidden');
+        el('headerControls').classList.add('hidden');
+        el('loginView').classList.remove('hidden');
+        var loginErr = el('loginError');
+        loginErr.textContent = msg || '管理キーの認証に失敗しました。';
+        loginErr.classList.remove('hidden');
+      }
+
+      async function loadList(preserveBanner) {
+        if (!state.dashboardKey || state.inFlight) return;
+        state.inFlight = true;
+        el('loadingIndicator').classList.remove('hidden');
+        el('refreshBtn').disabled = true;
+
+        try {
+          var res = await callGasApi('list_messages', {
+            date_from: el('filterFrom').value,
+            date_to: el('filterTo').value,
+            query: el('filterQuery').value,
+            status: el('filterStatus').value,
+            open_state: el('filterOpen').value,
+            click_state: el('filterClick').value,
+            page: state.page,
+            page_size: state.pageSize
+          });
+
+          if (!res || !res.ok) {
+            if (res && res.error_code === 'UNAUTHORIZED') {
+              handleAuthFailure(res.message);
+              return;
+            }
+            // Do NOT zero out existing data on failure (Spec Section 4.3 & 12)
+            var prevLabel = state.lastFetchedAt ? '（前回取得: ' + formatJstDateTime(state.lastFetchedAt) + '）' : '';
+            showBanner('error', '取得に失敗しました: ' + (res ? res.message : 'サーバーエラー') + ' ' + prevLabel, true);
+            return;
+          }
+
+          if (!preserveBanner) hideBanner();
+          state.lastFetchedAt = res.data.fetched_at || new Date().toISOString();
+          el('lastFetchedLabel').textContent = '取得: ' + formatJstDateTime(state.lastFetchedAt);
+          renderList(res.data);
+          if (state.expandedMessageId) {
+            var exists = (res.data.items || []).some(function(i) { return i.message_id === state.expandedMessageId; });
+            if (exists) {
+              loadMessageDetail(state.expandedMessageId, state.detailEventPage);
+            }
+          }
+        } catch (err) {
+          var prevLabel2 = state.lastFetchedAt ? '（前回取得: ' + formatJstDateTime(state.lastFetchedAt) + '）' : '';
+          showBanner('error', '通信に失敗しました。既存表示を維持しています。' + prevLabel2, true);
+        } finally {
+          state.inFlight = false;
+          el('loadingIndicator').classList.add('hidden');
+          el('refreshBtn').disabled = false;
+        }
+      }
+
+      function startAutoRefresh() {
+        stopAutoRefresh();
+        state.autoRefreshTimer = setInterval(function() {
+          if (!document.hidden && state.dashboardKey && !state.inFlight) {
+            loadList(false);
+          }
+        }, 60000);
+      }
+
+      function stopAutoRefresh() {
+        if (state.autoRefreshTimer) {
+          clearInterval(state.autoRefreshTimer);
+          state.autoRefreshTimer = null;
+        }
+      }
+
+      // Event bindings
+      el('loginForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        var keyVal = el('dashboardKeyInput').value;
+        if (!keyVal) return;
+        el('loginError').classList.add('hidden');
+        el('loginSubmitBtn').disabled = true;
+        state.dashboardKey = keyVal;
+        el('dashboardKeyInput').value = '';
+
+        try {
+          var res = await callGasApi('list_messages', {
+            date_from: el('filterFrom').value,
+            date_to: el('filterTo').value,
+            page: 1,
+            page_size: state.pageSize
+          });
+          if (!res || !res.ok) {
+            handleAuthFailure(res ? res.message : '認証に失敗しました');
+            return;
+          }
+          el('loginView').classList.add('hidden');
+          el('mainView').classList.remove('hidden');
+          el('headerControls').classList.remove('hidden');
+          state.lastFetchedAt = res.data.fetched_at || new Date().toISOString();
+          el('lastFetchedLabel').textContent = '取得: ' + formatJstDateTime(state.lastFetchedAt);
+          renderList(res.data);
+        } catch (err) {
+          handleAuthFailure('サーバーとの通信に失敗しました');
+        } finally {
+          el('loginSubmitBtn').disabled = false;
+        }
+      });
+
+      el('filterForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        state.page = 1;
+        state.expandedMessageId = null;
+        loadList(false);
+      });
+
+      el('refreshBtn').addEventListener('click', function() {
+        loadList(false);
+      });
+
+      el('logoutBtn').addEventListener('click', function() {
+        state.dashboardKey = '';
+        state.lastData = null;
+        state.expandedMessageId = null;
+        stopAutoRefresh();
+        el('autoRefreshChk').checked = false;
+        el('mainView').classList.add('hidden');
+        el('headerControls').classList.add('hidden');
+        el('loginView').classList.remove('hidden');
+      });
+
+      el('autoRefreshChk').addEventListener('change', function(e) {
+        if (e.target.checked) startAutoRefresh();
+        else stopAutoRefresh();
+      });
+
+      el('prevPageBtn').addEventListener('click', function() {
+        if (state.page > 1) {
+          state.page--;
+          state.expandedMessageId = null;
+          loadList(false);
+        }
+      });
+
+      el('nextPageBtn').addEventListener('click', function() {
+        if (state.lastData && state.page < state.lastData.pagination.total_pages) {
+          state.page++;
+          state.expandedMessageId = null;
+          loadList(false);
+        }
+      });
+
+      initDefaultDateFilters();
+    })();
+  </script>
+</body>
+</html>
